@@ -4,62 +4,62 @@ using System.Linq;
 using RimWorld;
 using UnityEngine;
 
-namespace StkOutfitStand
+namespace StkOutfitStand;
+[HarmonyPatch(typeof(Building_OutfitStand), nameof(Building_OutfitStand.BeautyOffset), MethodType.Getter)]
+public static class Patch_BeautyOffset
 {
-	[HarmonyPatch(typeof(Building_OutfitStand), nameof(Building_OutfitStand.BeautyOffset), MethodType.Getter)]
-	public static class Patch_BeautyOffset
+	public static float GetStandBeautyValue(this Thing item, bool outdoors)
 	{
-		[HarmonyPrefix]
-		public static bool Prefix(Building_OutfitStand __instance, ref float __result)
+		if (item is Apparel apparel)
 		{
+			// Check if apparel is tainted or tattered (less than 50% HP)
+			bool isTainted = apparel.WornByCorpse;
+			bool isTattered = apparel.HitPoints < apparel.MaxHitPoints * 0.5f;
 
-			// If no items are held, set beauty to 0
-			if (__instance.HeldItems == null || !__instance.HeldItems.Any())
-			{
-				__result = 0f;
-				return false;
-			}
+			if (isTainted)
+				return -12f;
+			if (isTattered)
+				return -6f;
+		}
 
-			bool outdoors = __instance.GetRoom(RegionType.Set_All).PsychologicallyOutdoors;
+		// For the rest of items that has quality Market/400*quality (normal/no quality = 2)
+		int qualityInt = item.TryGetQuality(out QualityCategory quality) ? (int)quality : 2;
+		float tempBeauty = qualityInt * item.MarketValue / 400f;
 
-			float totalBeauty = 0f;
-			foreach (Thing item in __instance.HeldItems)
-			{
-				// Check for the bad apparel
-				if (item is Apparel apparel)
-				{
-					// Check if apparel is tainted or tattered (less than 50% HP)
-					bool isTainted = apparel.WornByCorpse;
-					bool isTattered = apparel.HitPoints < apparel.MaxHitPoints * 0.5f;
-					if (isTainted)
-					{
-						totalBeauty -= 12f;
-						continue;
-					}
-					else if (isTattered)
-					{
-						totalBeauty -= 6f;
-						continue;
-					}
-				}
+		// Ensure that larger vanilla value stays
+		if (item.GetBeauty(outdoors) > tempBeauty )
+			tempBeauty = item.GetBeauty(outdoors);
 
-				// For the rest of items that has quality Market/400*quality (normal/no quality = 2)
-				float tempBeauty;
-				int qualityInt = item.TryGetQuality(out QualityCategory quality) ? (int)quality : 2;
-				tempBeauty = item.MarketValue / 400f * qualityInt;
+		return tempBeauty;
+	}
 
-				// Compare with vanilla beauty
-				if (item.GetBeauty(outdoors) > tempBeauty )
-				{
-					tempBeauty = item.GetBeauty(outdoors);
-				}
-
-				totalBeauty += tempBeauty;
-			}
-			__result = Mathf.Round(totalBeauty) - 0.001f;
-
-			// Skip the original method
+	[HarmonyPrefix]
+	public static bool Prefix(Building_OutfitStand __instance, ref float __result)
+	{
+		// Should be exactly -1f only on cache reset
+		if (__instance.cachedBeauty != -1f)
+		{
+			__result = __instance.cachedBeauty;
 			return false;
 		}
+
+		// If no items are held, set beauty to 0
+		if (__instance.HeldItems == null || !__instance.HeldItems.Any())
+		{
+			__instance.cachedBeauty = 0f;
+			__result = __instance.cachedBeauty;
+			return false;
+		}
+
+		bool outdoors = __instance.GetRoom(RegionType.Set_All).PsychologicallyOutdoors;
+
+		__instance.cachedBeauty = Mathf.Round(
+			__instance.HeldItems.Aggregate(0f, (float beauty, Thing item) => beauty + item.GetStandBeautyValue(outdoors))
+		);
+
+		__instance.cachedBeauty -= 0.001f;
+		__result = __instance.cachedBeauty;
+		return false;
 	}
+
 }

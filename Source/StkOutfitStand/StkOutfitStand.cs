@@ -1,16 +1,13 @@
 using HarmonyLib;
 using Verse;
 
-namespace StkOutfitStand
+namespace StkOutfitStand;
+[StaticConstructorOnStartup]
+public static class Startup
 {
-	[StaticConstructorOnStartup]
-	public static class Startup
+	static Startup()
 	{
-		static Startup()
-		{
-			var harmony = new Harmony("stk.outfitstandbeauty");
-			harmony.PatchAll();
-			//Log.Message("[StkOutfitStand] Harmony patches applied.");
-		}
+		var harmony = new Harmony("stk.outfitstandbeauty");
+		harmony.PatchAll();
 	}
 }
