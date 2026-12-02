@@ -1,12 +1,11 @@
 using HarmonyLib;
 using Verse;
-using System.Linq;
 using RimWorld;
 using UnityEngine;
 
 namespace StkOutfitStand;
 [HarmonyPatch(typeof(Building_OutfitStand), nameof(Building_OutfitStand.BeautyOffset), MethodType.Getter)]
-public static class Patch_BeautyOffset
+public static class Patch_Building_OutfitStand_BeautyOffset
 {
 	public static float GetStandBeautyValue(this Thing item, bool outdoors)
 	{
@@ -44,19 +43,21 @@ public static class Patch_BeautyOffset
 		}
 
 		// If no items are held, set beauty to 0
-		if (__instance.HeldItems == null || !__instance.HeldItems.Any())
+		if (__instance.HeldItems.EnumerableNullOrEmpty())
 		{
 			__instance.cachedBeauty = 0f;
 			__result = __instance.cachedBeauty;
 			return false;
 		}
 
-		bool outdoors = __instance.GetRoom(RegionType.Set_All).PsychologicallyOutdoors;
 
-		__instance.cachedBeauty = Mathf.Round(
-			__instance.HeldItems.Aggregate(0f, (float beauty, Thing item) => beauty + item.GetStandBeautyValue(outdoors))
-		);
+		// Cabal of modders says linq is super bad, but vanilla literally uses linq here
+		float beauty = 0f;
+		bool outdoors = __instance.GetRoom().PsychologicallyOutdoors;
+		foreach (Thing item in __instance.HeldItems)
+			beauty += item.GetStandBeautyValue(outdoors);
 
+		__instance.cachedBeauty = Mathf.Round(beauty);
 		__instance.cachedBeauty -= 0.001f;
 		__result = __instance.cachedBeauty;
 		return false;

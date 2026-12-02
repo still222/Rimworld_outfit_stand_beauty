@@ -10,4 +10,5 @@ public static class Startup
 		var harmony = new Harmony("stk.outfitstandbeauty");
 		harmony.PatchAll();
 	}
+
 }
